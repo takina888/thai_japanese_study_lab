@@ -58,7 +58,7 @@ function selectLearningUnit(id){
 function filtered(){
  const q=$('search').value.trim().toLocaleLowerCase();
  if(!hasBrowseFilters()){const unit=getCurrentUnit();return (unit?.rows||[]).filter(row=>!reviewIds||reviewIds.includes(row.id));}
- return all.filter(x=>x.type===current&&inScene(x)&&(!onlyFav||favorites.has(x.id))&&(!q||[japaneseText(x),x.th,x.thRoman,x.thKana,japanese.forItem(x)?.kana,japanese.forItem(x)?.roman,japanese.forItem(x)?.text,courses.context(x,language,'japanese'),courses.context(x,language,'thai')].join(' ').toLocaleLowerCase().includes(q)));
+ return all.filter(x=>x.type===current&&inScene(x)&&(!onlyFav||favorites.has(x.id))&&(!q||[japaneseText(x),x.th,x.thRoman,x.thKana,japanese.forItem(x)?.kana,japanese.forItem(x)?.roman,japanese.forItem(x)?.text,courses.context(x,language,'japanese'),courses.context(x,language,'thai'),...(window.ThaiWordGuide?.[x.id]?.[language==='ja'?'th':'ja']||[]).flat()].join(' ').toLocaleLowerCase().includes(q)));
 }
 function refresh(){return learning.batch(refreshBody);}
 function refreshBody(){
@@ -82,7 +82,7 @@ function renderLearningHubBody(){
  $('unitPrimary').textContent=hasBrowseFilters()?t('このセットに戻る','กลับไปชุดนี้'):status.passed?t('もう一度テスト','ทดสอบอีกครั้ง'):status.correct?t('残りの単語をテスト','ทดสอบคำที่เหลือ'):status.ready?t('テストを始める','เริ่มทดสอบ'):t(`${status.total-status.seen}項目を見たらテストへ`,`ดูอีก ${status.total-status.seen} รายการแล้วทดสอบ`);
  $('unitNotice').textContent=flowNotice;$('unitNotice').hidden=!flowNotice;
  $('unitListTitle').textContent=t(`このセットの${unit?.total||0}項目・合格チェック`,`รายการในชุดนี้ ${unit?.total||0} รายการและผลผ่าน`);
- if(!testing){updateMarkup('unitList',(unit?.rows||[]).map(row=>{const read=japanese.forItem(row),passed=status.passedIds.includes(row.id);return `<li><button type="button" data-study-id="${safe(row.id)}" class="${shown[at]?.id===row.id?'current':''}"><span class="unitCheck" aria-label="${passed?t('合格','ผ่าน'):t('未合格','ยังไม่ผ่าน')}">${passed?'✓':'○'}</span><span class="unitItemWords"><span lang="ja">${safe(japaneseText(row))}</span><small lang="ja">${safe(read?.kana||'')} · ${safe(read?.roman||'')}</small><span lang="th">${safe(row.th)}</span></span></button></li>`;}).join(''));
+ if(!testing){updateMarkup('unitList',(unit?.rows||[]).map(row=>{const read=japanese.forItem(row),passed=status.passedIds.includes(row.id);return `<li><button type="button" data-study-id="${safe(row.id)}" class="${shown[at]?.id===row.id?'current':''}"><span class="unitCheck" aria-label="${passed?t('合格','ผ่าน'):t('未合格','ยังไม่ผ่าน')}">${passed?'✓':'○'}</span><span class="unitItemWords"><span lang="ja">${safe(japaneseText(row))}</span><small lang="ja">${safe(read?.kana||'')} · ${safe(read?.roman||'')}</small><span lang="th">${safe(row.th)}</span><span class="beginner-reading"><span class="beginner-native" lang="ja">${safe(row.thKana)}</span><span class="beginner-roman" lang="th-Latn">${safe(row.thRoman)}</span></span>${language==='th'&&read&&!read.unsupported.length?`<span class="japaneseThaiHint beginner-reading" lang="th">${thaiCueMarkup(read)}</span>`:''}</span></button></li>`;}).join(''));
  $('unitList').querySelectorAll('[data-study-id]').forEach(button=>button.onclick=()=>{clearBrowseFilters();reviewIds=null;shown=unit.rows.slice();at=Math.max(0,shown.findIndex(row=>row.id===button.dataset.studyId));refresh();$('card').scrollIntoView({behavior:'instant',block:'start'});});}
 }
 function japaneseText(row){return courses.japaneseText(row);}
@@ -113,6 +113,115 @@ function japaneseReadingHtml(row){
  const reading=japanese.forItem(row);if(!reading||reading.unsupported.length)return '';
  return `${japaneseCoreReadingsHtml(row)}<div class="jpReadingHeader"><span class="jpReadingLabel">คำอ่านไทยโดยประมาณ</span><button type="button" class="jpHintToggle" id="toggleJapaneseThaiHint" aria-pressed="${showThaiHints()}">${showThaiHints()?'ซ่อนคำอ่านไทย':'แสดงคำอ่านไทย'}</button></div><div class="japaneseThaiHint jpThaiCardHint" lang="th">${thaiCueMarkup(reading)}</div>${reading.flags.includes('blank')?'<p class="jpTemplateNote">แทน … ด้วยชื่อของคุณ</p>':''}`;
 }
+
+function guideEntries(r,target){
+ const entries=window.ThaiWordGuide?.[r.id]?.[target]?.slice()||[];
+ if(target==='ja'&&r.type==='words'&&entries.some(v=>!v[1]||!v[2])){
+  const reading=japanese.forItem(r);return [[japaneseText(r),r.th,reading?.kana||r.jaHira||'']];
+ }
+ return entries;
+}
+function beginnerReading(target,text,reading){
+ if(!reading)return '';
+ if(target==='th'){
+  const kana=window.ThaiBeginnerKana?.[text+'\n'+reading]||({'ครับ':'クラップ','ค่ะ':'カ','คะ':'カ'}[text]||'');
+  return `<span class="beginner-reading" lang="ja">${kana?`<span class="beginner-native">${safe(kana)}</span>`:''}<span class="beginner-roman" lang="th-Latn">${safe(reading)}</span></span>`;
+ }
+ const result=japanese.transcribe(reading);
+ return `<span class="beginner-reading"><span class="beginner-native" lang="th">${result.unsupported.length?'':safe(result.text)}</span><span class="beginner-roman" lang="ja-Latn">${result.unsupported.length?'':safe(result.roman)}</span><span class="beginner-kana" lang="ja">${safe(reading)}</span></span>`;
+}
+function beginnerMode(){return prefs.get('tn_beginner_readings_v1')!=='off';}
+function updateBeginnerMode(){
+ document.documentElement.classList.toggle('hideBeginnerReadings',!beginnerMode());
+ const b=$('beginnerReadingToggle');if(b){b.textContent=beginnerMode()?t('読み方：表示中','คำอ่าน: แสดงอยู่'):t('読み方：非表示','คำอ่าน: ซ่อนอยู่');b.setAttribute('aria-pressed',String(beginnerMode()));}
+}
+function sentencePracticeSource(r,target){return target==='th'?r.th:japaneseText(r).replace(/（[^）]*）/g,'');}
+function sentencePracticeHtml(r,target,entries){
+ if(r.type==='words'||!window.ThaiSentencePractice?.create(entries,sentencePracticeSource(r,target),()=>0))return '';
+ return `<details class="wg-build"><summary>${t('文章を作る・穴埋め練習','ฝึกเรียงประโยคและเติมคำ')}</summary><div class="wg-build-body"></div></details>`;
+}
+// Example guides and legacy review records use the same pronunciation renderer.
+let reviewLexicon;
+function reviewReading(target,v){
+ if(!reviewLexicon){reviewLexicon={th:new Map(),ja:new Map()};
+  function add(lang,a){for(const x of a||[]){if(!x[0]||!x[1]||!x[2])continue;const list=reviewLexicon[lang].get(x[0])||[];if(!list.some(y=>y[1]===x[1]&&y[2]===x[2]))list.push(x);reviewLexicon[lang].set(x[0],list);}}
+  for(const g of Object.values(window.ThaiWordGuide||{})){add('th',g.th);add('ja',g.ja);}
+  for(const lang of ['th','ja'])for(const a of Object.values(window.ThaiExampleGuide?.[lang]||{}))add(lang,a);
+  for(const r of sourceItems){const read=japanese.forItem(r);add('th',[[r.th,japaneseText(r),r.thRoman]]);if(read)add('ja',[[japaneseText(r),r.th,read.kana]]);}
+ }
+ const candidates=reviewLexicon[target].get(v[0])||[], exact=candidates.filter(x=>x[1]===v[1]);
+ const readable=x=>target==='th'?Boolean(window.ThaiBeginnerKana?.[x[0]+'\n'+x[2]]):!japanese.transcribe(x[2]).unsupported.length;
+ if(v[2]&&readable(v))return v;
+ const choices=(exact.length?exact:candidates).filter(readable), readings=[...new Set(choices.map(x=>x[2]))];
+ return readings.length===1?[v[0],v[1],readings[0]]:v;
+}
+function exampleGuideHtml(target,text,saved,exampleIndex){
+ const a=window.ThaiExampleGuide?.[target]?.[text]||[];if(!a.length)return '';
+ return `<details class="wg-example-details"><summary>${t('この例文の単語・読み方','คำศัพท์และคำอ่านในตัวอย่างนี้')}</summary><ul class="wg-list">${a.map((v,i)=>{const key=target+':'+v[0];return `<li class="wg-row"><div><button type="button" class="wg-word" lang="${target}" data-wg-speak="${safe(v[0])}">${safe(v[0])} ♪</button>${beginnerReading(target,v[0],v[2])}<span class="wg-meaning">${safe(v[1])}</span></div><button type="button" class="wg-save" data-wg-example="${exampleIndex}" data-wg-example-word="${i}" aria-pressed="${Boolean(saved[key])}" aria-label="${safe(v[0])} ${t('復習に追加・解除','เพิ่มหรือลบจากรายการทบทวน')}">${saved[key]?'★':'☆'}</button></li>`;}).join('')}</ul></details>`;
+}
+function wordGuideHtml(r){
+ const g=window.ThaiWordGuide?.[r.id];if(!g)return '';
+ const target=language==='ja'?'th':'ja',locale=target==='th'?'th-TH':'ja-JP';
+ let entries=guideEntries(r,target);
+ if(target==='th'&&r.type==='service'){
+  const suffix=r.th.match(/(ครับ|ค่ะ|คะ)$/u)?.[0];
+  if(suffix&&!entries.some(x=>x[0]===suffix))entries.push([suffix,{'ครับ':'男性の丁寧な語尾','ค่ะ':'女性の丁寧な語尾（平叙）','คะ':'女性の丁寧な語尾（疑問など）'}[suffix],{'ครับ':'khráp','ค่ะ':'khâ','คะ':'khá'}[suffix]]);
+ }
+ if(!entries.length)return '';
+ const stored=prefs.json('tn_word_guide_review_v1',{}),saved=stored&&typeof stored==='object'&&!Array.isArray(stored)?stored:{};
+ const review=Object.entries(saved).filter(([key,v])=>key.startsWith(target+':')&&Array.isArray(v));
+ const row=(v,i)=>{const key=target+':'+v[0];return `<li class="wg-row"><div>${v[1]?`<button type="button" class="wg-word" lang="${target}" data-wg-speak="${safe(v[0])}" aria-label="${safe(v[0])} ${t('発音','ฟังเสียง')}">${safe(v[0])} <span aria-hidden="true">♪</span></button>`:`<span class="wg-word" lang="${target}">${safe(v[0])}</span>`}${beginnerReading(target,v[0],v[2])}<span class="wg-meaning">${safe(v[1]||t('個別の意味は未確認','ยังไม่มีคำอธิบายแยกคำ'))}</span></div>${v[1]?`<button class="wg-save" type="button" data-wg-index="${i}" aria-pressed="${Boolean(saved[key])}" aria-label="${safe(v[0])} ${t('復習に追加・解除','เพิ่มหรือลบจากรายการทบทวน')}">${saved[key]?'★':'☆'}</button>`:''}</li>`;};
+ return `<section class="word-guide" aria-label="${t('単語・文法','คำศัพท์และไวยากรณ์')}"><details class="wg-details"><summary>${t('単語の意味・発音','ความหมายและเสียงของแต่ละคำ')} <span class="wg-count">${entries.length}</span></summary><p class="wg-hint">${t('語句を押すと発音。☆で復習に追加できます。','แตะคำเพื่อฟังเสียง กด ☆ เพื่อเก็บไว้ทบทวน')}</p><ul class="wg-list">${entries.map(row).join('')}</ul>${(target==='th'?g.note:g.jaNote)?`<p class="wg-grammar">${safe(target==='th'?g.note:g.jaNote)}</p>`:''}${(target==='th'?g.examples:g.jaExamples)?.length?`<div class="wg-examples"><b>${t('応用例文','ตัวอย่างเพิ่มเติม')}</b>${(target==='th'?g.examples:g.jaExamples).map((v,i)=>`<div><button type="button" class="wg-word" lang="${target}" data-wg-speak="${safe(v[0])}">${safe(v[0])} ♪</button>${beginnerReading(target,v[0],v[2])}<span class="wg-meaning">${safe(v[1])}</span>${exampleGuideHtml(target,v[0],saved,i)}</div>`).join('')}</div>`:''}</details><details class="wg-review"><summary>${t('苦手な単語の復習','ทบทวนคำที่ยังไม่แม่น')} <span class="wg-count">${review.length}</span></summary>${review.length?`<ul class="wg-list">${review.map(([key,original])=>{const v=reviewReading(target,original);return `<li class="wg-row"><div><button type="button" class="wg-word" lang="${target}" data-wg-speak="${safe(v[0])}">${safe(v[0])} ♪</button>${beginnerReading(target,v[0],v[2])}<details><summary class="wg-reveal">${t('意味を見る','ดูความหมาย')}</summary><span class="wg-meaning">${safe(v[1])}</span></details></div><button type="button" class="wg-save" data-wg-remove="${safe(key)}" aria-label="${t('復習から外す','ลบออกจากรายการทบทวน')}">×</button></li>`;}).join('')}</ul>`:`<p class="wg-hint">${t('☆を押した単語がここに表示されます。','คำที่กด ☆ จะแสดงที่นี่')}</p>`}</details>${r.type!=='words'&&window.ThaiWordUnderstanding?.questions(entries,()=>0).length?`<details class="wg-mini"><summary>${t('単語の理解度チェック','ทดสอบความเข้าใจคำศัพท์')}</summary><p class="wg-hint">${t('意味に合う語句を選びます。通常のテストとは別の練習です。','เลือกคำที่ตรงกับความหมาย แบบฝึกหัดนี้แยกจากการทดสอบหลัก')}</p><div class="wg-mini-body"><button type="button" class="wg-mini-start">${t('練習を始める','เริ่มฝึก')}</button></div></details>`:''}${sentencePracticeHtml(r,target,entries)}</section>`;
+}
+function bindWordGuide(r){
+ const card=$('card'),locale=language==='ja'?'th-TH':'ja-JP',target=language==='ja'?'th':'ja';
+ if(!window.ThaiWordGuide?.[r.id])return;
+ const entries=guideEntries(r,target);
+ if(target==='th'&&r.type==='service'){
+  const suffix=r.th.match(/(ครับ|ค่ะ|คะ)$/u)?.[0];if(suffix&&!entries.some(x=>x[0]===suffix))entries.push([suffix,{'ครับ':'男性の丁寧な語尾','ค่ะ':'女性の丁寧な語尾（平叙）','คะ':'女性の丁寧な語尾（疑問など）'}[suffix],{'ครับ':'khráp','ค่ะ':'khâ','คะ':'khá'}[suffix]]);
+ }
+ card.querySelectorAll('[data-wg-speak]').forEach(b=>b.onclick=()=>speak(target==='ja'?({'は':'わ','へ':'え','を':'お'}[b.dataset.wgSpeak]||b.dataset.wgSpeak):b.dataset.wgSpeak,locale,false));
+ function change(key,v){const stored=prefs.json('tn_word_guide_review_v1',{}),saved=stored&&typeof stored==='object'&&!Array.isArray(stored)?{...stored}:{};if(saved[key])delete saved[key];else if(v)saved[key]=v;const opened=[...card.querySelectorAll('.word-guide > details, .wg-example-details')].map(d=>d.open);storageFeedback(prefs.set('tn_word_guide_review_v1',JSON.stringify(saved)));renderCard();card.querySelectorAll('.word-guide > details, .wg-example-details').forEach((d,i)=>d.open=opened[i]);}
+ card.querySelectorAll('[data-wg-index]').forEach(b=>b.onclick=()=>{const v=entries[Number(b.dataset.wgIndex)];if(v?.[1])change(target+':'+v[0],v);});
+ const examples=window.ThaiWordGuide[r.id][target==='th'?'examples':'jaExamples']||[];
+ card.querySelectorAll('[data-wg-example]').forEach(b=>b.onclick=()=>{const e=examples[Number(b.dataset.wgExample)],v=window.ThaiExampleGuide?.[target]?.[e?.[0]]?.[Number(b.dataset.wgExampleWord)];if(v?.[1])change(target+':'+v[0],v);});
+ card.querySelectorAll('[data-wg-remove]').forEach(b=>b.onclick=()=>change(b.dataset.wgRemove,null));
+ const mini=card.querySelector('.wg-mini-body');
+ if(mini&&!mini.dataset.bound){mini.dataset.bound='1';
+  let qs=[],index=0,score=0;
+  const start=()=>{qs=window.ThaiWordUnderstanding.questions(entries);index=0;score=0;show();};
+  function show(){
+   if(index>=qs.length){mini.innerHTML=`<p role="status">${t('結果','ผลลัพธ์')} ${score} / ${qs.length}</p><button type="button" class="wg-mini-start">${t('もう一度','ฝึกอีกครั้ง')}</button>`;mini.querySelector('button').onclick=start;mini.querySelector('button').focus();return;}
+   const q=qs[index];mini.innerHTML=`<p class="wg-mini-count">${index+1} / ${qs.length}</p><p class="wg-mini-question">${safe(q.answer[1])}</p><div class="wg-mini-options">${q.options.map((v,i)=>`<button type="button" lang="${target}" data-mini-option="${i}">${safe(v[0])}${beginnerReading(target,v[0],v[2])}</button>`).join('')}</div><p class="wg-mini-feedback" role="status"></p><button type="button" class="wg-mini-next" hidden>${t('次へ','ถัดไป')}</button>`;
+   const buttons=[...mini.querySelectorAll('[data-mini-option]')],next=mini.querySelector('.wg-mini-next');
+   buttons.forEach(b=>b.onclick=()=>{if(b.disabled)return;const correct=q.options[Number(b.dataset.miniOption)]===q.answer;if(correct)score++;buttons.forEach(c=>{c.disabled=true;if(q.options[Number(c.dataset.miniOption)]===q.answer)c.classList.add('wg-mini-correct');});if(!correct)b.classList.add('wg-mini-wrong');mini.querySelector('.wg-mini-feedback').innerHTML=`${correct?t('正解！','ถูกต้อง!'):t('正解：','คำตอบ:')} ${safe(q.answer[0])}${beginnerReading(target,q.answer[0],q.answer[2])}`;next.hidden=false;next.focus();});
+   next.onclick=()=>{index++;show();};buttons[0]?.focus();
+  }
+  mini.querySelector('.wg-mini-start').onclick=start;
+ }
+
+ const practice=card.querySelector('.wg-build'),body=practice?.querySelector('.wg-build-body');
+ if(body&&!body.dataset.bound){
+  body.dataset.bound='1';const api=window.ThaiSentencePractice,source=sentencePracticeSource(r,target),prompt=target==='th'?japaneseText(r):r.th;
+  let mode='order',q,chosen=[],done=false,wrong=false,hint=false;
+  function start(next=mode){mode=next;q=api.create(entries,source);chosen=[];done=false;wrong=false;hint=false;draw();}
+  function draw(){
+   if(!q)return;
+   const word=v=>safe(v.text)+beginnerReading(target,v.text,v.reading),button=(v,act,disabled=false)=>`<button type="button" lang="${target}" data-build-${act}="${v.id}" ${disabled?'disabled':''}>${word(v)}</button>`;
+   const display=mode==='order'?`<div class="wg-build-answer" aria-label="${t('選んだ語句','คำที่เลือก')}">${chosen.length?chosen.map(id=>button(q.tokens[id],'remove',done)).join(''):`<span>${t('語句を順番に選んでください','เลือกคำตามลำดับ')}</span>`}</div><div class="wg-build-bank">${q.order.map(v=>button(v,'pick',done||chosen.includes(v.id))).join('')}</div>`:`<div class="wg-build-answer" lang="${target}">${q.tokens.map(v=>v.id===q.blank.id?`<span class="wg-build-blank">${done?word(q.blank):'＿＿＿'}</span>`:`<span>${word(v)}</span>`).join(' ')}</div><div class="wg-build-bank">${q.options.map(v=>button(v,'fill',done)).join('')}</div>`;
+   body.innerHTML=`<p class="wg-hint">${t('教材の表現と同じ文章を作ります。別の自然な語順もあり得ます。','ฝึกตามประโยคในบทเรียน อาจมีลำดับคำอื่นที่เป็นธรรมชาติได้')}</p><div class="wg-build-modes"><button type="button" data-build-mode="order" aria-pressed="${mode==='order'}">${t('並べ替え','เรียงคำ')}</button>${q.blank?`<button type="button" data-build-mode="blank" aria-pressed="${mode==='blank'}">${t('穴埋め','เติมคำ')}</button>`:''}</div><p class="wg-build-prompt">${safe(prompt)}</p>${display}<div class="wg-build-controls">${mode==='order'?`<button type="button" data-build-check ${done||chosen.length!==q.tokens.length?'disabled':''}>${t('答え合わせ','ตรวจคำตอบ')}</button><button type="button" data-build-clear ${done||!chosen.length?'disabled':''}>${t('やり直す','ล้างคำตอบ')}</button>`:''}<button type="button" data-build-hint aria-expanded="${hint}">${t('ヒント','คำใบ้')}</button><button type="button" data-build-retry>${t('もう一度','ฝึกอีกครั้ง')}</button></div>${hint?`<p class="wg-hint">${mode==='blank'?safe(q.blank.meaning):q.tokens.map(v=>safe(v.meaning)).join(' → ')}</p>`:''}<div role="status" class="wg-build-feedback">${done?`${t('教材の答え','คำตอบในบทเรียน')}：${safe(source)}${target==='th'?`<span class="beginner-reading"><span class="beginner-native">${safe(r.thKana)}</span><span class="beginner-roman">${safe(r.thRoman)}</span></span>`:japaneseCoreReadingsHtml(r,true)+`<span class="japaneseThaiHint beginner-reading">${thaiCueMarkup(japanese.forItem(r))}</span>`} <button type="button" data-build-speak>${t('発音を聞く','ฟังเสียง')}</button>`:wrong?t('教材の答えとは違います。もう一度試してください。','ยังไม่ตรงกับประโยคในบทเรียน ลองอีกครั้ง') :''}</div>${done?`<p class="wg-build-success">${t('正解！','ถูกต้อง!')}</p>`:''}`;
+   const on=(sel,fn)=>body.querySelectorAll(sel).forEach(b=>b.onclick=()=>{if(!b.disabled)fn(b);});
+   on('[data-build-mode]',b=>start(b.dataset.buildMode));on('[data-build-pick]',b=>{chosen.push(Number(b.dataset.buildPick));wrong=false;draw();});on('[data-build-remove]',b=>{chosen=chosen.filter(i=>i!==Number(b.dataset.buildRemove));wrong=false;draw();});
+   on('[data-build-check]',()=>{done=api.matches(q,chosen);wrong=!done;draw();});on('[data-build-clear]',()=>{chosen=[];wrong=false;draw();});
+   on('[data-build-fill]',b=>{done=Number(b.dataset.buildFill)===q.blank.id;wrong=!done;draw();});on('[data-build-hint]',()=>{hint=!hint;draw();});on('[data-build-retry]',()=>start());on('[data-build-speak]',()=>speak(source,locale,false));
+  }
+  // The source sentence is hidden while practicing; the original card returns on close.
+  practice.addEventListener('toggle',()=>{if(practice.open){if(!q)start();practice.scrollIntoView({block:'nearest'});}});
+  start();
+ }
+
+}
+
 function renderCard(){
  let cardChanged=false;
  const r=shown[at];const nextSpeechKey=r?JSON.stringify([r.id,language,speech.textFor(r,'ja-JP'),r.th]):'';
@@ -134,9 +243,9 @@ function renderCard(){
  const checked=learning.status(rowUnit,language).passedIds.includes(r.id);
  const top=`<div class="cardTop"><span><span class="tag">${safe(tag)}</span>${checked?`<span class="unitPassedLabel">${t('✓ テスト合格','✓ ผ่านการทดสอบ')}</span>`:''}</span><span class="count">${at+1} / ${shown.length}</span></div>`;
  if(language==='th'){
-  cardChanged=updateMarkup('card',top+`<div class="langLabel">ภาษาญี่ปุ่น</div><div class="phrase" lang="ja">${safe(japaneseText(r))}</div>${japaneseReadingHtml(r)}${lessonContextHtml(r)}<div class="row jpAudioActions"><button class="speak dark" data-speak="ja-JP">🔊 ฟังเสียงญี่ปุ่น</button><button class="toolBtn" id="slowBtn">ฟังแบบช้า</button></div><div class="jpMeaning"><div class="langLabel">ความหมายภาษาไทย</div><div class="phrase thai" lang="th">${safe(r.th)}</div>${lessonContextHtml(r,'thai')}<div class="row" style="margin-top:12px"><button class="speak" data-speak="th-TH">🔊 ฟังความหมายไทย</button></div></div><p class="note" id="voiceStatus" aria-live="polite"></p>`);
+  cardChanged=updateMarkup('card',top+`<div class="langLabel">ภาษาญี่ปุ่น</div><div class="phrase" lang="ja">${safe(japaneseText(r))}</div>${japaneseReadingHtml(r)}${lessonContextHtml(r)}<div class="row jpAudioActions"><button class="speak dark" data-speak="ja-JP">🔊 ฟังเสียงญี่ปุ่น</button><button class="toolBtn" id="slowBtn">ฟังแบบช้า</button></div><div class="jpMeaning"><div class="langLabel">ความหมายภาษาไทย</div><div class="phrase thai" lang="th">${safe(r.th)}</div>${lessonContextHtml(r,'thai')}<div class="row" style="margin-top:12px"><button class="speak" data-speak="th-TH">🔊 ฟังความหมายไทย</button></div></div>${wordGuideHtml(r)}<p class="note" id="voiceStatus" aria-live="polite"></p>`);
  }else{
-  cardChanged=updateMarkup('card',top+`<div class="langLabel">日本語</div><div class="phrase" lang="ja">${safe(japaneseText(r))}</div>${japaneseCoreReadingsHtml(r)}${lessonContextHtml(r)}<div class="row" style="margin-top:15px"><button class="speak" data-speak="ja-JP">🔊 日本語</button></div><div class="separator"></div><div class="langLabel">タイ語</div><div class="phrase thai" lang="th">${safe(r.th)}</div><div class="read"><span lang="th-Latn">${safe(r.thRoman)}</span> / <span lang="ja">${safe(r.thKana)}</span></div>${lessonContextHtml(r,'thai')}<div class="row" style="margin-top:15px"><button class="speak dark" data-speak="th-TH">🔊 タイ語</button><button class="toolBtn" id="slowBtn">ゆっくり再生</button></div><p class="note" id="voiceStatus" aria-live="polite"></p>`);
+  cardChanged=updateMarkup('card',top+`<div class="langLabel">日本語</div><div class="phrase" lang="ja">${safe(japaneseText(r))}</div>${japaneseCoreReadingsHtml(r)}${lessonContextHtml(r)}<div class="row" style="margin-top:15px"><button class="speak" data-speak="ja-JP">🔊 日本語</button></div><div class="separator"></div><div class="langLabel">タイ語</div><div class="phrase thai" lang="th">${safe(r.th)}</div><div class="read beginner-reading"><span class="beginner-native" lang="ja">${safe(r.thKana)}</span><span class="beginner-roman" lang="th-Latn">${safe(r.thRoman)}</span></div>${lessonContextHtml(r,'thai')}<div class="row" style="margin-top:15px"><button class="speak dark" data-speak="th-TH">🔊 タイ語</button><button class="toolBtn" id="slowBtn">ゆっくり再生</button></div>${wordGuideHtml(r)}<p class="note" id="voiceStatus" aria-live="polite"></p>`);
  }
  if(cardChanged&&r.type==='service'){
   const gender=window.ThaiNaviProfile.getProfile()?.gender;
@@ -147,6 +256,7 @@ function renderCard(){
  }
  const supplement=language==='ja'?r.noteJa:r.noteTh;
  if(cardChanged&&supplement){const detail=document.createElement('details');detail.className='lessonSupplement';const summary=document.createElement('summary');summary.textContent=t('言葉の補足','เพิ่มเติมเกี่ยวกับคำนี้');const body=document.createElement('p');body.textContent=supplement;detail.append(summary,body);$('voiceStatus').before(detail);}
+ bindWordGuide(r);
  $('voiceStatus').textContent=speechMessage;
  $('card').querySelectorAll('[data-speak]').forEach(b=>{b.dataset.utterance=speech.textFor(r,b.dataset.speak);b.onclick=()=>speak(b.dataset.utterance,b.dataset.speak,false);});
  const learningLocale=language==='th'?'ja-JP':'th-TH';$('slowBtn').dataset.utterance=speech.textFor(r,learningLocale);$('slowBtn').onclick=()=>speak($('slowBtn').dataset.utterance,learningLocale,true);
@@ -189,7 +299,7 @@ function nextQuestion(){
   $('quizMessage').textContent=result.correct?t('正解！','ถูกต้อง!'):t('この単語は、あとでもう一度。','คำนี้กลับมาทบทวนอีกครั้ง');
   $('quizFeedback').hidden=false;
   const read=japanese.forItem(correct),targetLocale=language==='ja'?'th-TH':'ja-JP';
-  $('quizFeedback').innerHTML=`<p class="feedbackPair"><span lang="ja">${safe(japaneseText(correct))}</span> — <span lang="th">${safe(correct.th)}</span></p><div class="read">${safe(language==='ja'?`${correct.thRoman} / ${correct.thKana}`:`${read?.kana||''} / ${read?.roman||''}`)}</div><button type="button" class="speak" id="quizListen">${t('🔊 正しい発音を聞く','🔊 ฟังเสียงคำตอบ')}</button>`;
+  $('quizFeedback').innerHTML=`<p class="feedbackPair"><span lang="ja">${safe(japaneseText(correct))}</span> — <span lang="th">${safe(correct.th)}</span></p><div class="read">${safe(language==='ja'?`${correct.thKana} / ${correct.thRoman}`:`${read?.kana||''} / ${read?.roman||''}`)}</div>${language==='th'&&read&&!read.unsupported.length?`<span class="japaneseThaiHint beginner-reading" lang="th">${thaiCueMarkup(read)}</span>`:''}<button type="button" class="speak" id="quizListen">${t('🔊 正しい発音を聞く','🔊 ฟังเสียงคำตอบ')}</button>`;
   $('quizListen').onclick=()=>speak(speech.textFor(correct,targetLocale),targetLocale,false);
   $('quizNext').disabled=false;renderProgress();
  });
@@ -223,13 +333,13 @@ function showLearningResult(){
 }
 function updateLanguage(){
  const isJa=language==='ja';document.documentElement.lang=language;updateThaiHintVisibility();
- $('kanaOpen').hidden=false;$('kanaEntryTitle').textContent=t('ことば・文字を学ぶ','เรียนอักษรและฝึกเขียนคำ');$('kanaEntrySubtitle').textContent=t('タイ文字の読みテスト · 100語を書く','ฮิรางานะ · คาตากานะ · ทดสอบการอ่าน · เขียน 100 คำ');$('kanaEntryGlyph').textContent=isJa?'ก':'あ';$('kanaEntryGlyph').lang=isJa?'th':'ja';kanaPractice.setCourse(isJa?'thai':'japanese');kanaPractice.setLanguage(language);
+ $('kanaOpen').hidden=false;$('kanaEntryTitle').textContent=t('文字の読み書き（別練習）','ฝึกอ่านและเขียนอักษร (แยกจากบทสนทนา)');$('kanaEntrySubtitle').textContent=t('タイ文字の読みテスト · 100語を書く','ฮิรางานะ · คาตากานะ · ทดสอบการอ่าน · เขียน 100 คำ');$('kanaEntryGlyph').textContent=isJa?'ก':'あ';$('kanaEntryGlyph').lang=isJa?'th':'ja';kanaPractice.setCourse(isJa?'thai':'japanese');kanaPractice.setLanguage(language);
  $('studyLanguages').setAttribute('aria-label',t('学ぶ言語','ภาษาที่อยากเรียน'));
  $('learnThai').setAttribute('aria-pressed',String(isJa));
  $('learnJapanese').setAttribute('aria-pressed',String(!isJa));
  $('heroTitle').innerHTML=t('タイ語を<span>、</span><br>暮らしの中へ。','เรียน<span>ภาษาญี่ปุ่น</span><br>ในทุกวัน');
  $('heroLead').innerHTML=t('ひとこと話せると、<br>旅も、仕事も、少し近くなる。','เริ่มจากประโยคสั้น ๆ<br>ใช้ได้ทั้งในชีวิตและที่ทำงาน');
- $('heroSub').textContent=t('短い言葉から。日本語とタイ語を、行き来しながら。','เรียนรู้ทีละน้อย อ่าน ฟัง และฝึกพูดได้ทุกวัน');
+ $('heroSub').textContent=t('タイ文字が読めなくても、読み方と音声で会話を学べます。','แม้ยังอ่านอักษรญี่ปุ่นไม่ได้ ก็ฝึกสนทนาด้วยคำอ่านและเสียงได้');
  $('heroJump').textContent=t('学ぶテーマを選ぶ ↓','เลือกหัวข้อที่จะเรียน ↓');
  $('editorialHero').dataset.country=isJa?'thailand':'japan';
  $('editorialHero').setAttribute('aria-label',t('タイ語学習の入口','เริ่มเรียนภาษาญี่ปุ่น'));
@@ -252,7 +362,7 @@ function updateLanguage(){
  $('quizToggle').textContent=t('覚えるに戻る','กลับไปทบทวน');
  $('voiceHelpTitle').textContent=t('音声について','เกี่ยวกับเสียงอ่าน');
  $('voiceHelp').textContent=t('端末の合成音声を使用します。対応する言語の音声が必要です。読み方やアクセントが不自然になる場合があります。','ใช้เสียงสังเคราะห์ของอุปกรณ์ ต้องมีเสียงของภาษาที่เลือก บางคำอาจอ่านหรือออกเสียงสูงต่ำไม่เป็นธรรมชาติ');
- $('siteFooter').textContent='THAI × JAPANESE NAVI · V34';
+ $('siteFooter').textContent='THAI × JAPANESE NAVI · V43';updateBeginnerMode();const toggle=$('beginnerReadingToggle');if(toggle)toggle.onclick=()=>{const on=!beginnerMode();storageFeedback(prefs.set('tn_beginner_readings_v1',on?'on':'off'));if(on){storageFeedback(prefs.set('tn_jp_thai_hint','on'));updateThaiHintVisibility();}updateBeginnerMode();};
  window.ThaiNaviProfile.updateLanguage(language);storageFeedback(true);
 }
 function refreshLanguage(){return learning.batch(refreshLanguageBody);}
@@ -308,9 +418,9 @@ async function loadCourse(path,isService){
  catch{if(isService)serviceError=true;else baseError=true;}
  finally{
   if(isService)serviceLoading=false;else baseLoading=false;
-  sourceItems=[...baseItems,...serviceItems];applyProfile();
+  sourceItems=[...baseItems,...serviceItems];reviewLexicon=null;applyProfile();
   if(flowMode==='learn')refreshLanguage();else{renderSections();renderLearningHub();renderProgress();}
  }
 }
-loadCourse('lessons.json?v=34',false);loadCourse('service-lessons.json?v=34',true);
+loadCourse('lessons.json?v=43',false);loadCourse('service-lessons.json?v=43',true);
 })();

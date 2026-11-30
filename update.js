@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '34';
+  const VERSION = '43';
   const APP = 'thai-japanese-navi';
   const CHECK_INTERVAL = 60000;
   const CHECK_TIMEOUT = 8000;
@@ -23,7 +23,7 @@
   function reloadBlocker(doc) {
     // A refresh must never silently abandon a test, a drawing or unsaved settings.
     if (['storageNotice', 'kanaStorage'].some(id => doc.getElementById(id)?.hidden === false)) return 'storage';
-    if (doc.querySelector('dialog[open]')) return 'lesson';
+    if (doc.querySelector('dialog[open]') || doc.querySelector('.wg-build[open]')) return 'lesson';
     const panel = doc.getElementById('quizPanel'), task = doc.getElementById('quizTask');
     if (panel && task && !panel.hidden && !task.hidden) return 'lesson';
     return '';
