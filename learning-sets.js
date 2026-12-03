@@ -107,11 +107,14 @@
         byCourse.get(row.type).push(row);
       }
       for (const [course, items] of byCourse) {
-        for (let offset = 0; offset < items.length; offset += unitSize) {
-          const part = items.slice(offset, offset + unitSize);
-          const unit = { id: `${course}:${part[0].id}`, course, number: offset / unitSize + 1,
+        for (let offset = 0, number = 1; offset < items.length; number++) {
+          // Keep the original 24-item directions course boundary so an earned four-item stamp survives expansion.
+          const size = course === "directions" && offset === 20 && items[20]?.id === "directions-861" && items[23]?.id === "directions-864" ? 4 : unitSize;
+          const part = items.slice(offset, offset + size);
+          const unit = { id: `${course}:${part[0].id}`, course, number,
             rows: part, ids: part.map(row => row.id), total: part.length, start: offset + 1, end: offset + part.length };
           unitMap.set(unit.id, unit);
+          offset += part.length;
         }
       }
       // Do not prune storage here. Base and service lessons load independently;

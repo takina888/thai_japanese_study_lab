@@ -362,7 +362,7 @@ function updateLanguage(){
  $('quizToggle').textContent=t('覚えるに戻る','กลับไปทบทวน');
  $('voiceHelpTitle').textContent=t('音声について','เกี่ยวกับเสียงอ่าน');
  $('voiceHelp').textContent=t('端末の合成音声を使用します。対応する言語の音声が必要です。読み方やアクセントが不自然になる場合があります。','ใช้เสียงสังเคราะห์ของอุปกรณ์ ต้องมีเสียงของภาษาที่เลือก บางคำอาจอ่านหรือออกเสียงสูงต่ำไม่เป็นธรรมชาติ');
- $('siteFooter').textContent='THAI × JAPANESE NAVI · V43';updateBeginnerMode();const toggle=$('beginnerReadingToggle');if(toggle)toggle.onclick=()=>{const on=!beginnerMode();storageFeedback(prefs.set('tn_beginner_readings_v1',on?'on':'off'));if(on){storageFeedback(prefs.set('tn_jp_thai_hint','on'));updateThaiHintVisibility();}updateBeginnerMode();};
+ $('siteFooter').textContent='THAI × JAPANESE NAVI · V46';updateBeginnerMode();const toggle=$('beginnerReadingToggle');if(toggle)toggle.onclick=()=>{const on=!beginnerMode();storageFeedback(prefs.set('tn_beginner_readings_v1',on?'on':'off'));if(on){storageFeedback(prefs.set('tn_jp_thai_hint','on'));updateThaiHintVisibility();}updateBeginnerMode();};
  window.ThaiNaviProfile.updateLanguage(language);storageFeedback(true);
 }
 function refreshLanguage(){return learning.batch(refreshLanguageBody);}
@@ -422,5 +422,5 @@ async function loadCourse(path,isService){
   if(flowMode==='learn')refreshLanguage();else{renderSections();renderLearningHub();renderProgress();}
  }
 }
-loadCourse('lessons.json?v=43',false);loadCourse('service-lessons.json?v=43',true);
+loadCourse('lessons.json?v=46',false);loadCourse('service-lessons.json?v=46',true);
 })();
