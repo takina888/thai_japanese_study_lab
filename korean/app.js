@@ -358,7 +358,7 @@ function updateLanguage(){
  $('quizToggle').textContent=t('覚えるに戻る','학습으로 돌아가기');
  $('voiceHelpTitle').textContent=t('音声について','음성 안내');
  $('voiceHelp').textContent=t('端末の合成音声を使用します。対応する言語の音声が必要です。読み方やアクセントが不自然になる場合があります。','기기의 합성 음성을 사용합니다. 선택한 언어의 음성이 필요하며 일부 발음이 부자연스러울 수 있습니다.');
- $('siteFooter').textContent='KOREAN × JAPANESE NAVI · V64';updateBeginnerMode();const toggle=$('beginnerReadingToggle');if(toggle)toggle.onclick=()=>{const on=!beginnerMode();storageFeedback(prefs.set('kn_beginner_readings_v1',on?'on':'off'));if(on){storageFeedback(prefs.set('kn_jp_thai_hint','on'));updateThaiHintVisibility();}updateBeginnerMode();};
+ $('siteFooter').textContent='KOREAN × JAPANESE NAVI · V65';updateBeginnerMode();const toggle=$('beginnerReadingToggle');if(toggle)toggle.onclick=()=>{const on=!beginnerMode();storageFeedback(prefs.set('kn_beginner_readings_v1',on?'on':'off'));if(on){storageFeedback(prefs.set('kn_jp_thai_hint','on'));updateThaiHintVisibility();}updateBeginnerMode();};
  window.ThaiNaviProfile.updateLanguage(language);storageFeedback(true);
 }
 function refreshLanguage(){return learning.batch(refreshLanguageBody);}
@@ -418,5 +418,5 @@ async function loadCourse(path,isService){
   if(flowMode==='learn')refreshLanguage();else{renderSections();renderLearningHub();renderProgress();}
  }
 }
-loadCourse('lessons.json?v=59',false);loadCourse('service-lessons.json?v=59',true);
+loadCourse('lessons.json?v=65',false);loadCourse('service-lessons.json?v=65',true);
 })();

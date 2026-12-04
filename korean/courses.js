@@ -1,19 +1,19 @@
 (function (root) {
   'use strict';
   const common = [
-    ['words', '基本単語', '단어', '📖', 35],
-    ['basics', '基本会話', '기본 회화', '💬', 35],
-    ['chat', '日常チャット', '일상 채팅', '☀️', 35],
-    ['directions', '方向・位置', '방향・위치', '🧭', 35]
+    ['words', '基本単語', '단어', '📖', 500],
+    ['basics', '基本会話', '기본 회화', '💬', 200],
+    ['chat', '日常チャット', '일상 채팅', '☀️', 300],
+    ['directions', '方向・位置', '방향・위치', '🧭', 50]
   ];
-  const work = ['work', '一般・現場の仕事', '일반・현장 업무', '🛠️', 35];
-  const service = ['service', '接客・サービス', '서비스 업무', '☕', 20];
+  const work = ['work', '一般・現場の仕事', '일반・현장 업무', '🛠️', 200];
+  const service = ['service', '接客・サービス', '서비스 업무', '☕', 100];
   const scenes = [
-    ['all', 'すべての場面', '모든 상황', 20],
-    ['restaurant', 'レストラン', '레스토랑', 20],
-    ['convenience', 'コンビニ', '편의점', 0],
-    ['cafe', 'カフェ', '카페', 0],
-    ['common', '共通の接客', '공통 서비스', 0]
+    ['all', 'すべての場面', '모든 상황', 100],
+    ['restaurant', 'レストラン', '레스토랑', 35],
+    ['convenience', 'コンビニ', '편의점', 30],
+    ['cafe', 'カフェ', '카페', 15],
+    ['common', '共通の接客', '공통 서비스', 20]
   ];
   // Only reviewed source text receives a display override. A reused ID with
   // different content must not silently inherit a lesson's gloss or reading.
