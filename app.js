@@ -422,5 +422,5 @@ async function loadCourse(path,isService){
   if(flowMode==='learn')refreshLanguage();else{renderSections();renderLearningHub();renderProgress();}
  }
 }
-loadCourse('lessons.json?v=65',false);loadCourse('service-lessons.json?v=65',true);
+loadCourse('lessons.json?v=68',false);loadCourse('service-lessons.json?v=68',true);
 })();

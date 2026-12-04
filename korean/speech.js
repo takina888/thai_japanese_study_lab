@@ -3,6 +3,32 @@
 
   const languageTag = value => String(value || '').replace(/_/g, '-').toLowerCase();
 
+  // Prepare only the text sent to speech; displayed spelling stays intact.
+  function prepareText(text, locale) {
+    const lang = languageTag(locale).split('-')[0];
+    let value = String(text || '').normalize('NFC').trim();
+    if (lang === 'ko') {
+      // These are the actual numeral/unit combinations in the 1,350 lessons.
+      // Time-of-day uses native Korean; minutes and measurements use Sino-Korean.
+      value = value.replace(/24\s*시간/g, '이십사 시간')
+        .replace(/10\s*분/g, '십 분').replace(/5\s*분/g, '오 분')
+        .replace(/9\s*시/g, '아홉 시').replace(/10\s*센티미터/g, '십 센티미터')
+        .replace(/5\s*킬로/g, '오 킬로')
+        .replace(/\bTV\b/g, '티브이').replace(/\bQR\b/g, '큐알');
+      // -아/어 is a grammatical alternative, not a slash to be spoken aloud.
+      value = value.replace(/-아\s*\/\s*어/g, '아, 어');
+      value = value.replace(/(^|[\s,])-(?=[가-힣])/g, '$1');
+    }
+    return value.replace(/\s*[／/]\s*/g, ', ').replace(/\s+/g, ' ').trim();
+  }
+
+  function validText(text, locale) {
+    const lang = languageTag(locale).split('-')[0];
+    if (lang === 'ko') return /[가-힣]/.test(text) && !/[\u0e00-\u0e7fぁ-ヿ一-龯]/.test(text);
+    if (lang === 'ja') return !/[\u0e00-\u0e7f가-힣]/.test(text) && /[ぁ-ヿ一-龯A-Za-z0-9]/.test(text);
+    return false;
+  }
+
   function textFor(item, locale, readings = root.ThaiNaviJapaneseReadings || {}) {
     if (!item) return '';
     if (languageTag(locale).split('-')[0] !== 'ja') return String(item.th || '').trim();
@@ -22,7 +48,7 @@
       return exact.find(voice => voice.default) || exact[0]
         || candidates.find(voice => voice.default) || candidates[0] || null;
     }
-    return exact[0] || candidates[0] || null;
+    return exact.find(voice => voice.default) || exact[0] || null;
   }
 
   function createPlayer(options = {}) {
@@ -59,11 +85,12 @@
       stop();
       const token = request;
       const notify = status => { if (token === request) onStatus({ ...status, locale, slow }); };
-      const spokenText = typeof text === 'string' ? text.trim() : '';
+      const spokenText = prepareText(text, locale);
       if (!synth || typeof synth.speak !== 'function' || typeof Utterance !== 'function') {
         notify({ type: 'unsupported' }); return;
       }
       if (!spokenText) { notify({ type: 'empty' }); return; }
+      if (!validText(spokenText, locale)) { notify({ type: 'invalid-text' }); return; }
       let started = false;
 
       function begin(voice) {
@@ -132,5 +159,5 @@
     return { play, stop };
   }
 
-  root.ThaiNaviSpeech = { textFor, chooseVoice, createPlayer };
+  root.ThaiNaviSpeech = { textFor, chooseVoice, createPlayer, prepareText, validText };
 })(typeof window !== 'undefined' ? window : globalThis);
