@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '65';
+  const VERSION = '66';
   const APP = 'korean-japanese-navi';
   const CHECK_INTERVAL = 60000;
   const CHECK_TIMEOUT = 8000;
