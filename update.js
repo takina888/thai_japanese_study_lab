@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '46';
+  const VERSION = '64';
   const APP = 'thai-japanese-navi';
   const CHECK_INTERVAL = 60000;
   const CHECK_TIMEOUT = 8000;
